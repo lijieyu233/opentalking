@@ -57,10 +57,23 @@ function Stop-ByPidFile {
     Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
 }
 
+function Stop-PortListener {
+    # Fallback: kill whatever still LISTENs on the port even if the pid file
+    # entry is gone (the uvicorn server can outlive its recorded parent).
+    param([int]$Port, [string]$Label)
+    $conns = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+    foreach ($c in $conns) {
+        Stop-Process -Id $c.OwningProcess -Force -ErrorAction SilentlyContinue
+        Write-Host "  $Label : stopped port $Port listener pid $($c.OwningProcess)"
+    }
+}
+
 if ($Stop) {
     Write-Host 'Stopping OpenTalking ...'
     Stop-ByPidFile -PidFile $WebPid -Label 'Web UI'
     Stop-ByPidFile -PidFile $ApiPid -Label 'API'
+    Stop-PortListener -Port $ApiPort -Label 'API'
+    Stop-PortListener -Port $WebPort -Label 'Web UI'
     Write-Host 'Done.'
     exit 0
 }
@@ -83,6 +96,11 @@ $ApiEnv = @{
     OPENTALKING_AVATARS_DIR     = (Join-Path $Root 'examples\avatars')
     OPENTALKING_TORCH_DEVICE    = $env:OPENTALKING_TORCH_DEVICE
     OPENTALKING_FFMPEG_BIN      = $env:OPENTALKING_FFMPEG_BIN
+    # MuseTalk local runtime (set these before launching to enable musetalk)
+    OPENTALKING_MUSETALK_BACKEND                = $env:OPENTALKING_MUSETALK_BACKEND
+    OPENTALKING_MUSETALK_MODEL_ROOT        = $env:OPENTALKING_MUSETALK_MODEL_ROOT
+    OPENTALKING_MUSETALK_REPO              = $env:OPENTALKING_MUSETALK_REPO
+    OPENTALKING_MUSETALK_PREPROCESS_PYTHON = $env:OPENTALKING_MUSETALK_PREPROCESS_PYTHON
 }
 foreach ($k in $ApiEnv.Keys) {
     if ($ApiEnv[$k]) { Set-Item -Path "Env:$k" -Value $ApiEnv[$k] }
