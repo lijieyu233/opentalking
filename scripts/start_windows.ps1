@@ -106,6 +106,21 @@ foreach ($k in $ApiEnv.Keys) {
     if ($ApiEnv[$k]) { Set-Item -Path "Env:$k" -Value $ApiEnv[$k] }
 }
 
+# MuseTalk local defaults (Settings declares no musetalk_backend field, so
+# .env values for these are ignored; only real process env vars take effect).
+if (-not $env:OPENTALKING_MUSETALK_BACKEND) {
+    $env:OPENTALKING_MUSETALK_BACKEND = 'local'
+}
+if (-not $env:OPENTALKING_MUSETALK_MODEL_ROOT) {
+    $env:OPENTALKING_MUSETALK_MODEL_ROOT = Join-Path $Root 'models'
+}
+if (-not $env:OPENTALKING_MUSETALK_REPO) {
+    $env:OPENTALKING_MUSETALK_REPO = Join-Path $Root 'model-repos\MuseTalk'
+}
+if (-not $env:OPENTALKING_MUSETALK_PREPROCESS_PYTHON) {
+    $env:OPENTALKING_MUSETALK_PREPROCESS_PYTHON = Join-Path $Root 'runtimes\musetalk-preprocess\venv\Scripts\python.exe'
+}
+
 $apiProc = Start-Process -FilePath $Python `
     -ArgumentList '-m', 'apps.unified.main', '--host', $BindHost, '--port', "$ApiPort" `
     -WorkingDirectory $Root `
